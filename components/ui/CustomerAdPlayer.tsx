@@ -46,7 +46,7 @@ export function CustomerAdPlayer({ ads }: CustomerAdPlayerProps) {
 
   const handleSkip = async () => {
     try {
-      await apiFetchJson(`/ads/${currentAd.id}/views`, {
+      await apiFetchJson(`/api/ads/${currentAd.id}/views`, {
         method: "POST",
         body: JSON.stringify({ skipped: true }),
       });
@@ -58,7 +58,7 @@ export function CustomerAdPlayer({ ads }: CustomerAdPlayerProps) {
 
   const handleFinish = async () => {
      try {
-      await apiFetchJson(`/ads/${currentAd.id}/views`, {
+      await apiFetchJson(`/api/ads/${currentAd.id}/views`, {
         method: "POST",
         body: JSON.stringify({ skipped: false }),
       });

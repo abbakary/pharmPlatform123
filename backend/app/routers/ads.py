@@ -2,7 +2,7 @@ import os
 import shutil
 import uuid
 from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException, File, UploadFile, Request
+from fastapi import APIRouter, Depends, HTTPException, File, UploadFile
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.deps import PlatformPrincipal, get_platform_principal, require_super_admin, get_customer_principal, CustomerPrincipal
@@ -98,7 +98,6 @@ def list_ads_platform(
 # Customer endpoints
 @router.get("/serve", response_model=list[dict])
 def serve_ads(
-    request: Request,
     pharmacy_slug: str | None = None,
     db: Session = Depends(get_db),
 ):
@@ -114,12 +113,7 @@ def serve_ads(
         raw_url = str(data.get("content_url") or "").strip()
         media_url = raw_url
         if raw_url and not raw_url.startswith("http://") and not raw_url.startswith("https://"):
-            # Normalize relative upload paths so customer clients can render media reliably.
-            normalized = raw_url if raw_url.startswith("/") else f"/{raw_url}"
-            if request is not None:
-                media_url = f"{str(request.base_url).rstrip('/')}{normalized}"
-            else:
-                media_url = normalized
+            media_url = raw_url if raw_url.startswith("/") else f"/{raw_url}"
         data["media_url"] = media_url
         data["pharmacy_name"] = pharm.name
         results.append(data)

@@ -80,7 +80,7 @@ export default function StaffDashboard() {
   }, []);
 
   const portalUrl = buildCustomerPortalUrlForPharmacyProfile({
-    subdomain: session?.pharmacyId || "pharmacy",
+    subdomain: session?.pharmacySlug || "pharmacy",
   });
 
   const handleCopyPortalUrl = () => {

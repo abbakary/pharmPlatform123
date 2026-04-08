@@ -13,6 +13,7 @@ export interface PlatformSession {
   displayName: string;
   role: PlatformRole;
   pharmacyId?: string | null;
+  pharmacySlug?: string | null;
   userId?: string;
   /** JWT from API; absent in offline demo mode */
   accessToken?: string;
@@ -119,6 +120,7 @@ export async function tryPlatformLogin(email: string, password: string): Promise
           display_name?: string;
           role: PlatformRole;
           pharmacy_id: string | null;
+          pharmacy_slug?: string | null;
         };
       }>("/auth/platform/login", {
         method: "POST",
@@ -130,6 +132,7 @@ export async function tryPlatformLogin(email: string, password: string): Promise
         displayName: u.display_name ?? u.email,
         role: u.role,
         pharmacyId: u.pharmacy_id,
+        pharmacySlug: u.pharmacy_slug,
         userId: u.id,
         accessToken: data.access_token,
       };
@@ -155,7 +158,8 @@ export async function tryPlatformLogin(email: string, password: string): Promise
     email: row.email,
     displayName: row.displayName,
     role: row.role,
-    pharmacyId: row.role === "pharmacy_owner" ? "demo-pharmacy-id" : undefined, // Assign a demo pharmacyId for owners
+    pharmacyId: row.role === "pharmacy_owner" ? "demo-pharmacy-id" : undefined,
+    pharmacySlug: row.role === "pharmacy_owner" ? "demo-pharmacy" : undefined, // Demo pharmacy slug
     accessToken: undefined,
   };
   return { ok: true, session, redirect: row.redirect };
@@ -172,6 +176,7 @@ export async function refreshPlatformSession(): Promise<PlatformSession | null> 
       display_name?: string;
       role: PlatformRole;
       pharmacy_id: string | null;
+      pharmacy_slug?: string | null;
     }>("/auth/platform/me", { accessToken: s.accessToken, method: "GET" });
     const next: PlatformSession = {
       ...s,
@@ -179,6 +184,7 @@ export async function refreshPlatformSession(): Promise<PlatformSession | null> 
       displayName: me.display_name ?? me.email,
       role: me.role,
       pharmacyId: me.pharmacy_id,
+      pharmacySlug: me.pharmacy_slug,
       userId: me.id,
     };
     setPlatformSession(next);

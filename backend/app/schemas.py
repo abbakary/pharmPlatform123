@@ -19,6 +19,7 @@ class PlatformUserOut(BaseModel):
     display_name: str
     role: Literal["super_admin", "pharmacy_owner", "staff"]
     pharmacy_id: str | None
+    pharmacy_slug: str | None = None
     status: str = "active"
     last_active: datetime | None = None
 

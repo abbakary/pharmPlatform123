@@ -32,9 +32,13 @@ def platform_login(body: PlatformLoginRequest, db: Session = Depends(get_db)) ->
             "email": user.email,
         },
     )
+    user_out = PlatformUserOut.model_validate(user)
+    # Include pharmacy slug if user belongs to a pharmacy
+    if user.pharmacy_id and user.pharmacy:
+        user_out.pharmacy_slug = user.pharmacy.slug
     return PlatformLoginResponse(
         access_token=token,
-        user=PlatformUserOut.model_validate(user),
+        user=user_out,
     )
 
 
@@ -43,7 +47,11 @@ def platform_me(p: Annotated[PlatformPrincipal, Depends(get_platform_principal)]
     user = db.get(PlatformUser, p.user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    return PlatformUserOut.model_validate(user)
+    user_out = PlatformUserOut.model_validate(user)
+    # Include pharmacy slug if user belongs to a pharmacy
+    if user.pharmacy_id and user.pharmacy:
+        user_out.pharmacy_slug = user.pharmacy.slug
+    return user_out
 
 
 @router.patch("/me/password")

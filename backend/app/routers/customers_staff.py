@@ -30,7 +30,10 @@ def list_customers(
     
     result = []
     for c in rows:
-        orders = db.query(RxOrder).filter(RxOrder.customer_phone == c.phone).all()
+        orders = db.query(RxOrder).filter(
+            RxOrder.customer_phone == c.phone,
+            RxOrder.pharmacy_id == p.pharmacy_id
+        ).all()
         total_spent = sum(o.total_tzs for o in orders)
         last_order = max([o.created_at for o in orders]) if orders else None
         
@@ -66,7 +69,10 @@ def get_customer_analytics(
     top_customers = []
     
     for c in customers:
-        orders = db.query(RxOrder).filter(RxOrder.customer_phone == c.phone).all()
+        orders = db.query(RxOrder).filter(
+            RxOrder.customer_phone == c.phone,
+            RxOrder.pharmacy_id == p.pharmacy_id
+        ).all()
         spent = sum(o.total_tzs for o in orders)
         
         if spent >= 500000:

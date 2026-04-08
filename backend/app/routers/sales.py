@@ -24,35 +24,46 @@ def create_sale(
 ):
     if p.role not in (PlatformRole.staff, PlatformRole.pharmacy_owner, PlatformRole.super_admin):
         raise HTTPException(status_code=403, detail="Staff or owner required")
-    
+
     if not p.pharmacy_id:
         raise HTTPException(status_code=400, detail="User must be assigned to a pharmacy")
-    
-    # Process items and deduct stock
+
+    # Validate and process items upfront
+    validated_items = []
     for item in body.items:
         product_id = item.get("id")
         qty = item.get("quantity", 0)
         unit_id = item.get("unitId") or item.get("unit") or "base"
-        
-        if not product_id:
-            continue
-        
-        product = db.get(Product, product_id)
-        if product and product.pharmacy_id == p.pharmacy_id:
-            # Calculate total base units to deduct
-            total_base_to_deduct = qty
-            if unit_id != "base" and product.packaging_levels:
-                # Try to find the package level multiplier
-                lvl = next((l for l in product.packaging_levels if l.get("id") == unit_id or l.get("name") == unit_id), None)
-                if lvl:
-                    # Support both baseUnitsPerPackage (frontend) and quantity (user example)
-                    multiplier = lvl.get("baseUnitsPerPackage") or lvl.get("quantity") or 1
-                    total_base_to_deduct = qty * int(multiplier)
 
-            if product.stock < total_base_to_deduct:
-                raise HTTPException(status_code=400, detail=f"Insufficient stock for {product.name} (Need {total_base_to_deduct} base units, have {product.stock})")
-            
-            product.stock -= total_base_to_deduct
+        if not product_id:
+            raise HTTPException(status_code=400, detail="Each sale item must have a product id")
+
+        # Validate product belongs to this pharmacy
+        product = db.query(Product).filter(
+            Product.id == product_id,
+            Product.pharmacy_id == p.pharmacy_id
+        ).first()
+        if not product:
+            raise HTTPException(status_code=400, detail=f"Product {product_id} not found in this pharmacy")
+
+        # Calculate total base units to deduct
+        total_base_to_deduct = qty
+        if unit_id != "base" and product.packaging_levels:
+            # Try to find the package level multiplier
+            lvl = next((l for l in product.packaging_levels if l.get("id") == unit_id or l.get("name") == unit_id), None)
+            if lvl:
+                # Support both baseUnitsPerPackage (frontend) and quantity (user example)
+                multiplier = lvl.get("baseUnitsPerPackage") or lvl.get("quantity") or 1
+                total_base_to_deduct = qty * int(multiplier)
+
+        if product.stock < total_base_to_deduct:
+            raise HTTPException(status_code=400, detail=f"Insufficient stock for {product.name} (Need {total_base_to_deduct} base units, have {product.stock})")
+
+        validated_items.append((product, total_base_to_deduct))
+
+    # All items validated, now deduct stock
+    for product, qty_to_deduct in validated_items:
+        product.stock -= qty_to_deduct
 
     sale = Sale(
         id=f"SALE-{uuid.uuid4().hex[:10].upper()}",

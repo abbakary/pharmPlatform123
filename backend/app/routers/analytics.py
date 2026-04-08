@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 from datetime import datetime, timedelta
 from app.database import get_db
-from app.deps import PlatformPrincipal, get_platform_principal, require_super_admin
+from app.deps import PlatformPrincipal, get_platform_principal, require_super_admin, assert_pharmacy_access
 from app.ml.engine import IntelligenceEngine, AIAgent
 from app.ml.trainer import train_demand_model
 from app.models import PlatformRole, Sale, Product, RxOrder, Customer
@@ -120,6 +120,16 @@ def get_product_forecast(
     if not p.pharmacy_id:
         raise HTTPException(status_code=400, detail="Pharmacy context required")
 
+    assert_pharmacy_access(p, p.pharmacy_id)
+
+    # Verify product belongs to this pharmacy
+    product = db.query(Product).filter(
+        Product.id == product_id,
+        Product.pharmacy_id == p.pharmacy_id
+    ).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+
     engine = IntelligenceEngine(db)
     return engine.forecast_inventory(product_id)
 
@@ -162,6 +172,16 @@ def get_pricing_advice(
     """
     if not p.pharmacy_id:
         raise HTTPException(status_code=400, detail="Pharmacy context required")
+
+    assert_pharmacy_access(p, p.pharmacy_id)
+
+    # Verify product belongs to this pharmacy
+    product = db.query(Product).filter(
+        Product.id == product_id,
+        Product.pharmacy_id == p.pharmacy_id
+    ).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
 
     engine = IntelligenceEngine(db)
     return engine.suggest_pricing(product_id)

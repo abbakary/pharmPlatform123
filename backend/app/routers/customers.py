@@ -20,17 +20,20 @@ def list_customers(
     """
     if not p.pharmacy_id:
         raise HTTPException(status_code=400, detail="Pharmacy context required")
-    
-    # We'll use actual customer data and aggregate spent from orders
-    # In a real system, we'd join with Sales/RxOrders
-    rows = db.query(Customer).all()
-    
+    assert_pharmacy_access(p, p.pharmacy_id)
+
+    # Query only customers for this pharmacy
+    rows = db.query(Customer).filter(Customer.pharmacy_id == p.pharmacy_id).all()
+
     result = []
     for c in rows:
-        orders = db.query(RxOrder).filter(RxOrder.customer_phone == c.phone).all()
+        orders = db.query(RxOrder).filter(
+            RxOrder.customer_phone == c.phone,
+            RxOrder.pharmacy_id == p.pharmacy_id
+        ).all()
         total_spent = sum(o.total_tzs for o in orders)
         last_order = max([o.created_at for o in orders]) if orders else None
-        
+
         result.append({
             "id": c.id,
             "name": c.full_name,
@@ -40,7 +43,7 @@ def list_customers(
             "total_spent": total_spent,
             "last_order": last_order.isoformat() if last_order else None
         })
-    
+
     return result
 
 @router.get("/analytics", response_model=CustomerAnalytics)
@@ -53,32 +56,37 @@ def get_customer_analytics(
     """
     if not p.pharmacy_id:
         raise HTTPException(status_code=400, detail="Pharmacy context required")
-    
-    customers = db.query(Customer).all()
+    assert_pharmacy_access(p, p.pharmacy_id)
+
+    # Query only customers for this pharmacy
+    customers = db.query(Customer).filter(Customer.pharmacy_id == p.pharmacy_id).all()
     total_customers = len(customers)
-    
+
     # Simple segmentation logic
     vip = 0
     active = 0
     new = 0
-    
+
     top_customers = []
-    
+
     for c in customers:
-        orders = db.query(RxOrder).filter(RxOrder.customer_phone == c.phone).all()
+        orders = db.query(RxOrder).filter(
+            RxOrder.customer_phone == c.phone,
+            RxOrder.pharmacy_id == p.pharmacy_id
+        ).all()
         spent = sum(o.total_tzs for o in orders)
-        
+
         if spent >= 500000:
             vip += 1
         elif len(orders) >= 5:
             active += 1
         else:
             new += 1
-            
+
         top_customers.append({"name": c.full_name, "orders": len(orders), "spent": spent})
-    
+
     top_customers.sort(key=lambda x: x["orders"], reverse=True)
-    
+
     return {
         "total_customers": total_customers,
         "active_customers": active,

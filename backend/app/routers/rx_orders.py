@@ -13,7 +13,7 @@ from app.deps import (
     get_customer_principal,
     get_platform_principal,
 )
-from app.models import Customer, Pharmacy, PlatformRole, RxOrder, RxOrderStatus
+from app.models import Customer, Pharmacy, PlatformRole, RxOrder, RxOrderStatus, Product
 from app.schemas import (
     OrderPaymentRecordIn,
     RxOrderOut,
@@ -186,6 +186,16 @@ def submit_rx_order(
         raise HTTPException(status_code=404, detail="Customer not found")
     if body.customer_username.strip().lower() != c.username:
         raise HTTPException(status_code=403, detail="customer_username must match the signed-in account")
+
+    # Validate all items belong to this pharmacy
+    for item in body.items:
+        product = db.query(Product).filter(
+            Product.id == item.productId,
+            Product.pharmacy_id == pharmacy.id
+        ).first()
+        if not product:
+            raise HTTPException(status_code=400, detail=f"Product {item.productId} not found in this pharmacy")
+
     items = [i.model_dump() for i in body.items]
     oid = f"RX-{uuid.uuid4().hex[:10].upper()}"
     o = RxOrder(

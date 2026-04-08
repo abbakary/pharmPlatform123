@@ -56,6 +56,17 @@ def create_product(
     pid = _resolve_pharmacy_id(p, pharmacy_id)
     assert_pharmacy_access(p, pid)
     raw = body.model_dump(by_alias=True)
+
+    # Validate subcategory belongs to this pharmacy
+    subcategory_id = raw.get("subcategoryId")
+    if subcategory_id:
+        subcategory = db.query(SubCategory).filter(
+            SubCategory.id == subcategory_id,
+            SubCategory.pharmacy_id == pid
+        ).first()
+        if not subcategory:
+            raise HTTPException(status_code=400, detail="Subcategory not found for this pharmacy")
+
     pr = Product(
         id=str(uuid.uuid4()),
         pharmacy_id=pid,
@@ -65,7 +76,7 @@ def create_product(
         strength=raw.get("strength"),
         form=raw.get("form"),
         category=raw.get("category", "medicines"),
-        subcategory_id=raw.get("subcategoryId"),
+        subcategory_id=subcategory_id,
         price=int(raw["price"]),
         stock=int(raw.get("stock", 0)),
         expiry_date=raw.get("expiryDate") or "",
@@ -336,6 +347,16 @@ def patch_product(
     if not pr or pr.pharmacy_id != pid:
         raise HTTPException(status_code=404, detail="Product not found")
     data = body.model_dump(exclude_unset=True, by_alias=True)
+
+    # Validate subcategory if being changed
+    if "subcategoryId" in data and data["subcategoryId"]:
+        subcategory = db.query(SubCategory).filter(
+            SubCategory.id == data["subcategoryId"],
+            SubCategory.pharmacy_id == pid
+        ).first()
+        if not subcategory:
+            raise HTTPException(status_code=400, detail="Subcategory not found for this pharmacy")
+
     field_map = {
         "name": "name",
         "genericName": "generic_name",

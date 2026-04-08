@@ -22,10 +22,11 @@ import {
   Filter,
   BarChart3,
   Sparkles,
+  Info,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { usePlatformAuth } from "@/lib/platform-auth-context";
-import { fetchInventory, createProduct, updateProduct, deleteProduct, fetchCategories, fetchSubCategories } from "@/lib/inventory-api";
+import { fetchInventory, createProduct, updateProduct, deleteProduct, fetchCategories, fetchSubCategories, uploadProductImage } from "@/lib/inventory-api";
 import { toast } from "sonner";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,7 @@ interface InventoryItem {
   stock: number;
   price: number;
   batches: Batch[];
+  image?: string;
 }
 
 export default function InventoryWizardPage() {
@@ -83,6 +85,8 @@ export default function InventoryWizardPage() {
     requiresPrescription: false,
     packagingLevels: [] as any[]
   });
+  const [productImageFile, setProductImageFile] = useState<File | null>(null);
+  const [productImagePreview, setProductImagePreview] = useState("");
 
   // Batch State (Step 4)
   const [batches, setBatches] = useState<Batch[]>([
@@ -98,7 +102,9 @@ export default function InventoryWizardPage() {
   const [dashCategoryFilter, setDashCategoryFilter] = useState<string>("all");
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
   const [editingItem, setEditingItem] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState<{ stock: number; price: number }>({ stock: 0, price: 0 });
+  const [editForm, setEditForm] = useState<{ stock: number; price: number; image: string }>({ stock: 0, price: 0, image: "" });
+  const [editImageFile, setEditImageFile] = useState<File | null>(null);
+  const [editImagePreview, setEditImagePreview] = useState("");
 
   // --- Logic ---
 
@@ -115,6 +121,8 @@ export default function InventoryWizardPage() {
       requiresPrescription: false,
       packagingLevels: []
     });
+    setProductImageFile(null);
+    setProductImagePreview("");
     setBatches([{ id: "1", batchNo: "", expiryDate: "", quantity: 0, buyPrice: 0, sellPrice: 0 }]);
   };
 
@@ -128,6 +136,8 @@ export default function InventoryWizardPage() {
       requiresPrescription: p.requiresPrescription,
       packagingLevels: p.packagingOptions
     });
+    setProductImageFile(null);
+    setProductImagePreview("");
     setStep(4);
   };
 
@@ -141,6 +151,8 @@ export default function InventoryWizardPage() {
       requiresPrescription: false,
       packagingLevels: []
     });
+    setProductImageFile(null);
+    setProductImagePreview("");
     setStep(3);
   };
 
@@ -165,6 +177,9 @@ export default function InventoryWizardPage() {
     try {
       const totalStock = batches.reduce((sum, b) => sum + Number(b.quantity), 0);
       const avgPrice = batches.length > 0 ? batches[0].sellPrice : 0;
+      const imageUrl = productImageFile
+        ? await uploadProductImage(productImageFile)
+        : productImagePreview;
 
       const productData = {
         name: productForm.name,
@@ -176,6 +191,7 @@ export default function InventoryWizardPage() {
         packaging_levels: productForm.packagingLevels,
         stock: totalStock,
         price: avgPrice,
+        image: imageUrl,
         batches: batches.filter(b => b.batchNo && b.quantity > 0)
       };
 
@@ -194,7 +210,8 @@ export default function InventoryWizardPage() {
         packagingLevels: savedProduct.packaging_levels || productForm.packagingLevels,
         stock: savedProduct.stock || totalStock,
         price: savedProduct.price || avgPrice,
-        batches: savedProduct.batches || batches.filter(b => b.batchNo && b.quantity > 0)
+        batches: savedProduct.batches || batches.filter(b => b.batchNo && b.quantity > 0),
+        image: savedProduct.image || imageUrl || ""
       };
 
       setInventory([newItem, ...inventory]);
@@ -254,20 +271,27 @@ export default function InventoryWizardPage() {
 
   const handleStartEdit = (item: InventoryItem) => {
     setEditingItem(item.id);
-    setEditForm({ stock: item.stock, price: item.price });
+    setEditForm({ stock: item.stock, price: item.price, image: item.image || "" });
+    setEditImageFile(null);
+    setEditImagePreview(item.image || "");
   };
 
   const handleSaveEdit = async (id: string) => {
     try {
+      const imageUrl = editImageFile
+        ? await uploadProductImage(editImageFile)
+        : editForm.image;
+
       // Update backend API
-      await updateProduct(id, {
+      const updatedProduct = await updateProduct(id, {
         stock: Number(editForm.stock),
-        price: Number(editForm.price)
+        price: Number(editForm.price),
+        image: imageUrl
       });
-      
+
       // Update local state
       setInventory(prev => prev.map(item =>
-        item.id === id ? { ...item, stock: Number(editForm.stock), price: Number(editForm.price) } : item
+        item.id === id ? { ...item, stock: Number(editForm.stock), price: Number(editForm.price), image: updatedProduct.image || imageUrl || item.image || "" } : item
       ));
       setEditingItem(null);
       toast.success("Product updated");
@@ -277,7 +301,7 @@ export default function InventoryWizardPage() {
       if (updatedItem) {
         window.dispatchEvent(new CustomEvent('inventoryUpdate', {
           detail: {
-            product: { ...updatedItem, stock: Number(editForm.stock), price: Number(editForm.price) },
+            product: { ...updatedItem, stock: Number(editForm.stock), price: Number(editForm.price), image: updatedProduct.image || imageUrl || updatedItem.image || "" },
             message: `Product ${updatedItem.name} has been updated!`,
             action: 'update'
           }
@@ -343,7 +367,8 @@ export default function InventoryWizardPage() {
           packagingLevels: item.packaging_levels || [],
           stock: item.stock || 0,
           price: item.price || 0,
-          batches: item.batches || []
+          batches: item.batches || [],
+          image: item.image || ""
         }));
         
         setInventory(formattedInventory);
@@ -578,19 +603,46 @@ export default function InventoryWizardPage() {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Generic Name</Label>
-              <Input 
-                placeholder="e.g. Paracetamol" 
+              <Input
+                placeholder="e.g. Paracetamol"
                 value={productForm.genericName}
                 onChange={e => setProductForm({...productForm, genericName: e.target.value})}
               />
             </div>
             <div className="space-y-2">
               <Label>Base Unit</Label>
-              <Input 
-                placeholder="e.g. tablet, vial" 
+              <Input
+                placeholder="e.g. tablet, vial"
                 value={productForm.baseUnit}
                 onChange={e => setProductForm({...productForm, baseUnit: e.target.value})}
               />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label>Product Image</Label>
+            <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div className="h-16 w-16 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                {productImagePreview ? (
+                  <img src={productImagePreview} alt="Product preview" className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-slate-300">
+                    <PackageIcon className="h-7 w-7" />
+                  </div>
+                )}
+              </div>
+              <div className="flex-1 space-y-1.5">
+                <Input
+                  type="file"
+                  accept="image/*"
+                  onChange={e => {
+                    const file = e.target.files?.[0] || null;
+                    setProductImageFile(file);
+                    setProductImagePreview(file ? URL.createObjectURL(file) : "");
+                  }}
+                  className="border-slate-200 bg-white"
+                />
+                <p className="text-xs text-slate-500">Upload a product image to show in customer and portal views.</p>
+              </div>
             </div>
           </div>
           <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-100">
@@ -922,12 +974,21 @@ export default function InventoryWizardPage() {
                               onClick={() => toggleExpand(item.id)}
                             >
                               <div className={cn(
-                                "h-10 w-10 rounded-xl flex items-center justify-center shrink-0 transition-colors",
+                                "h-10 w-10 rounded-xl overflow-hidden shrink-0 transition-colors border",
                                 expandedItems.has(item.id)
-                                  ? "bg-emerald-100 text-emerald-600"
-                                  : "bg-slate-50 text-slate-400"
+                                  ? "border-emerald-100 bg-emerald-50"
+                                  : "border-slate-100 bg-slate-50"
                               )}>
-                                <Beaker className="h-5 w-5" />
+                                {item.image ? (
+                                  <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
+                                ) : (
+                                  <div className={cn(
+                                    "flex h-full w-full items-center justify-center",
+                                    expandedItems.has(item.id) ? "text-emerald-600" : "text-slate-400"
+                                  )}>
+                                    <Beaker className="h-5 w-5" />
+                                  </div>
+                                )}
                               </div>
 
                               <div className="flex-1 min-w-0">
@@ -1069,31 +1130,61 @@ export default function InventoryWizardPage() {
 
                                 {/* Edit / Quick Update Row */}
                                 {editingItem === item.id ? (
-                                  <div className="flex items-end gap-3 bg-blue-50 p-3 rounded-xl border border-blue-200 animate-in zoom-in-95 duration-200">
-                                    <div className="flex-1 space-y-1">
-                                      <Label className="text-[10px] uppercase text-blue-500 font-bold">Stock Qty</Label>
-                                      <Input
-                                        type="number"
-                                        value={editForm.stock || ""}
-                                        onChange={e => setEditForm({ ...editForm, stock: Number(e.target.value) })}
-                                        className="h-8 text-sm bg-white"
-                                      />
+                                  <div className="bg-blue-50 p-3 rounded-xl border border-blue-200 animate-in zoom-in-95 duration-200 space-y-3">
+                                    <div className="flex items-center gap-3 rounded-xl border border-blue-100 bg-white p-3">
+                                      <div className="h-14 w-14 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                                        {editImagePreview || item.image ? (
+                                          <img
+                                            src={editImagePreview || item.image}
+                                            alt={item.name}
+                                            className="h-full w-full object-cover"
+                                          />
+                                        ) : (
+                                          <div className="flex h-full w-full items-center justify-center text-slate-300">
+                                            <PackageIcon className="h-6 w-6" />
+                                          </div>
+                                        )}
+                                      </div>
+                                      <div className="flex-1 space-y-1">
+                                        <Label className="text-[10px] uppercase text-blue-500 font-bold">Product Image</Label>
+                                        <Input
+                                          type="file"
+                                          accept="image/*"
+                                          onChange={e => {
+                                            const file = e.target.files?.[0] || null;
+                                            setEditImageFile(file);
+                                            setEditImagePreview(file ? URL.createObjectURL(file) : (item.image || ""));
+                                          }}
+                                          className="h-8 text-sm bg-white"
+                                        />
+                                      </div>
                                     </div>
-                                    <div className="flex-1 space-y-1">
-                                      <Label className="text-[10px] uppercase text-blue-500 font-bold">Sell Price (TZS)</Label>
-                                      <Input
-                                        type="number"
-                                        value={editForm.price || ""}
-                                        onChange={e => setEditForm({ ...editForm, price: Number(e.target.value) })}
-                                        className="h-8 text-sm bg-white"
-                                      />
+                                    <div className="flex items-end gap-3">
+                                      <div className="flex-1 space-y-1">
+                                        <Label className="text-[10px] uppercase text-blue-500 font-bold">Stock Qty</Label>
+                                        <Input
+                                          type="number"
+                                          value={editForm.stock || ""}
+                                          onChange={e => setEditForm({ ...editForm, stock: Number(e.target.value) })}
+                                          className="h-8 text-sm bg-white"
+                                        />
+                                      </div>
+                                      <div className="flex-1 space-y-1">
+                                        <Label className="text-[10px] uppercase text-blue-500 font-bold">Sell Price (TZS)</Label>
+                                        <Input
+                                          type="number"
+                                          value={editForm.price || ""}
+                                          onChange={e => setEditForm({ ...editForm, price: Number(e.target.value) })}
+                                          className="h-8 text-sm bg-white"
+                                        />
+                                      </div>
+                                      <Button size="sm" onClick={() => handleSaveEdit(item.id)} className="bg-blue-600 hover:bg-blue-700 text-white h-8 px-4">
+                                        <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Save
+                                      </Button>
+                                      <Button size="sm" variant="ghost" onClick={() => setEditingItem(null)} className="h-8 text-slate-500">
+                                        Cancel
+                                      </Button>
                                     </div>
-                                    <Button size="sm" onClick={() => handleSaveEdit(item.id)} className="bg-blue-600 hover:bg-blue-700 text-white h-8 px-4">
-                                      <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Save
-                                    </Button>
-                                    <Button size="sm" variant="ghost" onClick={() => setEditingItem(null)} className="h-8 text-slate-500">
-                                      Cancel
-                                    </Button>
                                   </div>
                                 ) : (
                                   <div className="flex items-center gap-2">
@@ -1157,4 +1248,3 @@ export default function InventoryWizardPage() {
     </div>
   );
 }
-

@@ -31,6 +31,7 @@ import { toast } from "sonner";
 import { apiFetchJson, ApiError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { LocationPicker } from "@/components/customer/location-picker";
+import { AttractiveAuth } from "@/components/customer/attractive-auth";
 import {
   Search,
   MapPin,
@@ -386,10 +387,6 @@ export default function CustomerPWA() {
       setRegError("PIN must be at least 4 digits");
       return;
     }
-    if (!regLocation) {
-      setRegError("Please select your delivery location");
-      return;
-    }
     if (!regAgreedTerms) {
       setRegError("Please accept the Terms & Conditions and Privacy Policy");
       return;
@@ -397,13 +394,16 @@ export default function CustomerPWA() {
 
     setIsRegLoading(true);
 
+    // Use a default location if not selected, or the user's location if available
+    const locationToUse = regLocation || { lat: -6.7924, lng: 39.2083, address: "Tanzania" };
+
     const result = await register({
       fullName: regFullName,
       username: regUsername.trim().toLowerCase(),
       phone: regPhone,
       password: regPassword,
       pin: regSetPin ? regPin : undefined,
-      location: regLocation,
+      location: locationToUse,
       acceptedTerms: regAgreedTerms,
       pharmacySubdomain: selectedPharmacy.subdomain,
     });
@@ -1982,6 +1982,56 @@ export default function CustomerPWA() {
         )}
         <ChevronRight className="h-4 w-4 text-muted-foreground" />
       </button>
+    );
+  }
+
+  // Show blocking auth UI if not authenticated and loading is complete
+  if (!authLoading && !user) {
+    return (
+      <AttractiveAuth
+        loginError={loginError}
+        registerError={regError}
+        isLoginLoading={isLoginLoading}
+        isRegLoading={isRegLoading}
+        isAuthLoading={authLoading}
+        loginUsername={loginUsername}
+        loginPassword={loginPassword}
+        loginPin={loginPin}
+        usePin={usePin}
+        showLoginPassword={showLoginPassword}
+        regStep={regStep}
+        regFullName={regFullName}
+        regUsername={regUsername}
+        regPhone={regPhone}
+        regPassword={regPassword}
+        regConfirmPassword={regConfirmPassword}
+        regPin={regPin}
+        regSetPin={regSetPin}
+        showRegPassword={showRegPassword}
+        regLocation={regLocation}
+        regAgreedTerms={regAgreedTerms}
+        onLoginSubmit={handleLogin}
+        onRegisterSubmit={handleRegister}
+        onTogglePin={() => setUsePin(!usePin)}
+        onTogglePasswordView={() => setShowLoginPassword(!showLoginPassword)}
+        onToggleRegPassword={() => setShowRegPassword(!showRegPassword)}
+        onLoginUsernameChange={setLoginUsername}
+        onLoginPasswordChange={setLoginPassword}
+        onLoginPinChange={setLoginPin}
+        onRegStepChange={setRegStep}
+        onRegFullNameChange={setRegFullName}
+        onRegUsernameChange={setRegUsername}
+        onRegPhoneChange={setRegPhone}
+        onRegPasswordChange={setRegPassword}
+        onRegConfirmPasswordChange={setRegConfirmPassword}
+        onRegPinChange={setRegPin}
+        onRegSetPinChange={setRegSetPin}
+        onRegLocationChange={setRegLocation}
+        onRegAgreedTermsChange={setRegAgreedTerms}
+        onSwitchToRegister={() => setAuthView("register")}
+        onSwitchToLogin={() => setAuthView("login")}
+        isLoginView={authView === "login"}
+      />
     );
   }
 

@@ -16,7 +16,15 @@ from app.models import (
     Product,
     Batch,
     GlobalCategory,
-    ProductTemplate
+    ProductTemplate,
+    Ad,
+    AdStatus,
+    AdType,
+    Plan,
+    Subscription,
+    SubscriptionStatus,
+    Payment,
+    PaymentStatus
 )
 from app.security import hash_password
 
@@ -155,7 +163,8 @@ def run_seed() -> None:
 
         seed_inventory(db)
         seed_global_data(db)
-        
+        seed_ads(db)
+
     finally:
         db.close()
 
@@ -303,4 +312,90 @@ def seed_inventory(db):
         batch_no="NIV-XX", expiry_date="2026-12-20", quantity=45, buy_price=7800, sell_price=12000
     )
     db.add_all([b1, b2, b3, b4])
+    db.commit()
+
+
+def seed_ads(db):
+    """Seed test ads for the customer portal to display."""
+    # Check if ads already exist
+    if db.query(Ad).first():
+        return
+
+    # Create a plan if none exists
+    plan = db.query(Plan).first()
+    if not plan:
+        plan = Plan(
+            id=str(uuid.uuid4()),
+            name="Pro Plan",
+            description="Pro advertising plan",
+            price=50000,
+            duration_days=30,
+            features=["Daily ads", "Video support", "Analytics"]
+        )
+        db.add(plan)
+        db.flush()
+
+    # Create an active subscription if none exists
+    subscription = db.query(Subscription).filter(
+        Subscription.pharmacy_id == PHARMACY_ID,
+        Subscription.status == SubscriptionStatus.active
+    ).first()
+
+    if not subscription:
+        subscription = Subscription(
+            id=str(uuid.uuid4()),
+            pharmacy_id=PHARMACY_ID,
+            plan_id=plan.id,
+            status=SubscriptionStatus.active
+        )
+        db.add(subscription)
+        db.flush()
+
+    # Create a confirmed payment if none exists
+    payment = db.query(Payment).filter(
+        Payment.subscription_id == subscription.id,
+        Payment.status == PaymentStatus.confirmed
+    ).first()
+
+    if not payment:
+        payment = Payment(
+            id=str(uuid.uuid4()),
+            user_id=db.query(PlatformUser).filter(
+                PlatformUser.pharmacy_id == PHARMACY_ID
+            ).first().id,
+            subscription_id=subscription.id,
+            amount=50000,
+            method="bank",
+            reference="TEST-001",
+            status=PaymentStatus.confirmed
+        )
+        db.add(payment)
+        db.flush()
+
+    # Create test ads with active status
+    ad1 = Ad(
+        id=str(uuid.uuid4()),
+        pharmacy_id=PHARMACY_ID,
+        promoter_id=db.query(PlatformUser).filter(
+            PlatformUser.pharmacy_id == PHARMACY_ID
+        ).first().id,
+        content_url="https://images.unsplash.com/photo-1576602976047-174e57a47881?auto=format&fit=crop&q=80&w=800",
+        type=AdType.image,
+        duration=5,
+        status=AdStatus.active
+    )
+
+    ad2 = Ad(
+        id=str(uuid.uuid4()),
+        pharmacy_id=PHARMACY_ID,
+        promoter_id=db.query(PlatformUser).filter(
+            PlatformUser.pharmacy_id == PHARMACY_ID
+        ).first().id,
+        content_url="https://images.unsplash.com/photo-1587854692152-cbe660dbde0f?auto=format&fit=crop&q=80&w=800",
+        type=AdType.image,
+        duration=5,
+        status=AdStatus.active
+    )
+
+    db.add_all([ad1, ad2])
     db.commit()

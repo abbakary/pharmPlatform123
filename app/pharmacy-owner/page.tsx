@@ -180,7 +180,6 @@ export default function PharmacyOwnerDashboard() {
             { lat: -6.8, lng: 39.2, intensity: 0.85, product_name: "Paracetamol 500mg", demand_score: 92 }
           ]
         });
-        setMapReady(true);
       } finally {
         setLoading(false);
       }
@@ -411,106 +410,96 @@ export default function PharmacyOwnerDashboard() {
             </Card>
           </div>
 
-          {/* Regional Demand Heatmap */}
+          {/* Regional Demand Map */}
           <Card className="p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-                <MapPin className="h-5 w-5 text-emerald-500" />
-                Regional Demand Heatmap
-              </h3>
-              <Button 
-                variant="outline" 
-                size="sm"
-                onClick={() => router.push('/pharmacy-owner/ai-insights')}
-                className="flex items-center gap-2"
-              >
-                <BarChart3 className="h-4 w-4" />
-                View Analytics
-              </Button>
-            </div>
-            {regionalDemand?.hotspots && regionalDemand.hotspots.length > 0 ? (
-              <div className="space-y-4">
-                {/* Static heatmap visualization to avoid Leaflet initialization issues */}
-                <div className="relative h-64 w-full bg-gradient-to-br from-blue-50 to-green-50 rounded-lg overflow-hidden border border-gray-200">
-                  <div className="absolute inset-0 flex items-center justify-center">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
+                    <MapPin className="h-5 w-5 text-emerald-500" />
+                    Regional Demand Map Visualization
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-1">Real-time demand hotspots and market activity</p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => router.push('/pharmacy-owner/analytics')}
+                  className="flex items-center gap-2"
+                >
+                  <BarChart3 className="h-4 w-4" />
+                  Full Analytics
+                </Button>
+              </div>
+
+              {regionalDemand?.hotspots && regionalDemand.hotspots.length > 0 ? (
+                <div className="space-y-4">
+                  {/* Leaflet Map */}
+                  <RegionalDemandMap regionalDemand={regionalDemand} loading={loading} />
+
+                  {/* Zone Details Grid */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {regionalDemand.hotspots.slice(0, 3).map((hotspot: any, index: number) => (
+                      <div key={index} className="p-3 rounded-lg border border-gray-200 bg-gradient-to-br from-blue-50/50 to-white hover:shadow-md transition-shadow">
+                        <div className="flex items-start justify-between mb-2">
+                          <div>
+                            <p className="text-xs font-semibold text-gray-500 uppercase">Zone {index + 1}</p>
+                            <h4 className="font-bold text-sm text-foreground mt-1">{hotspot.zone || `Zone ${index + 1}`}</h4>
+                          </div>
+                          <div className={cn(
+                            "px-2 py-1 rounded text-xs font-bold",
+                            hotspot.intensity > 0.7 ? "bg-red-100 text-red-700" :
+                            hotspot.intensity > 0.4 ? "bg-orange-100 text-orange-700" :
+                            "bg-yellow-100 text-yellow-700"
+                          )}>
+                            {(hotspot.intensity * 100).toFixed(0)}%
+                          </div>
+                        </div>
+
+                        <div className="space-y-2 border-t pt-2 text-xs">
+                          <div>
+                            <p className="text-gray-600">Top Product</p>
+                            <p className="font-medium text-foreground truncate">{hotspot.product_name}</p>
+                          </div>
+                          <div className="flex gap-3">
+                            <div>
+                              <p className="text-gray-600">Price</p>
+                              <p className="font-bold text-emerald-600">{formatTZS(hotspot.price)}</p>
+                            </div>
+                            <div>
+                              <p className="text-gray-600">Sales</p>
+                              <p className="font-bold text-blue-600">{hotspot.sales_count}</p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="relative h-48 w-full bg-gray-100 rounded-lg flex items-center justify-center text-muted-foreground overflow-hidden border border-gray-200">
+                  {loading ? (
                     <div className="text-center">
-                      <div className="grid grid-cols-3 gap-2 mb-4">
-                        {regionalDemand.hotspots.slice(0, 9).map((hotspot: any, index: number) => (
-                          <div
-                            key={index}
-                            className={`w-12 h-12 rounded-full opacity-60 ${
-                              hotspot.intensity > 0.7 
-                                ? 'bg-red-500' 
-                                : hotspot.intensity > 0.4 
-                                ? 'bg-orange-500' 
-                                : 'bg-yellow-500'
-                            }`}
-                            title={`${hotspot.product_name || 'Hotspot'}: ${(hotspot.intensity * 100).toFixed(0)}%`}
-                          />
-                        ))}
-                      </div>
-                      <div className="text-sm font-medium text-gray-700 mb-2">
-                        Regional Demand Heatmap
-                      </div>
-                      <div className="text-xs text-gray-500">
-                        {regionalDemand.region} • {regionalDemand.growthRate} growth
-                      </div>
+                      <Loader2 className="h-8 w-8 animate-spin mx-auto mb-2 text-emerald-500" />
+                      <p className="text-sm">Loading map data...</p>
                     </div>
-                  </div>
-                  {/* Legend */}
-                  <div className="absolute top-2 right-2 bg-white/90 rounded p-2 text-xs">
-                    <div className="flex items-center gap-1 mb-1">
-                      <div className="w-3 h-3 bg-red-500 rounded-full"></div>
-                      <span>High Demand</span>
+                  ) : (
+                    <div className="text-center">
+                      <MapPin className="h-8 w-8 mx-auto mb-2 text-gray-400" />
+                      <p className="text-sm">No regional demand data available.</p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mt-2"
+                        onClick={() => router.push('/pharmacy-owner/analytics')}
+                      >
+                        View Analytics
+                      </Button>
                     </div>
-                    <div className="flex items-center gap-1 mb-1">
-                      <div className="w-3 h-3 bg-orange-500 rounded-full"></div>
-                      <span>Medium Demand</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
-                      <span>Low Demand</span>
-                    </div>
-                  </div>
+                  )}
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                  {regionalDemand.hotspots.slice(0, 8).map((hotspot: any, index: number) => (
-                    <div key={index} className="p-2 rounded-lg bg-gradient-to-br from-orange-50 to-red-50 border border-orange-200">
-                      <div className="flex items-center gap-2 mb-1">
-                        <MapPin className="h-3 w-3 text-orange-600" />
-                        <span className="text-xs font-bold text-orange-800">Hotspot {index + 1}</span>
-                      </div>
-                      <p className="text-xs text-gray-700">Intensity: {(hotspot.intensity * 100).toFixed(0)}%</p>
-                      {hotspot.product_name && (
-                        <p className="text-xs font-medium text-gray-800 truncate">{hotspot.product_name}</p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="relative h-48 w-full bg-gray-200 rounded-lg flex items-center justify-center text-muted-foreground overflow-hidden">
-                {loading ? (
-                  <div className="text-center">
-                    <Loader2 className="h-8 w-8 animate-spin mx-auto mb-2" />
-                    <p className="text-sm">Loading heatmap data...</p>
-                  </div>
-                ) : (
-                  <div className="text-center">
-                    <MapPin className="h-8 w-8 mx-auto mb-2 text-gray-400" />
-                    <p className="text-sm">No regional heatmap data available.</p>
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="mt-2"
-                      onClick={() => router.push('/pharmacy-owner/ai-insights')}
-                    >
-                      Configure Analytics
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
+              )}
+            </div>
           </Card>
 
           {/* Main Content */}
@@ -673,24 +662,66 @@ export default function PharmacyOwnerDashboard() {
             </Button>
           </Card>
 
-          {/* Top Products */}
+          {/* Top Selling Products with Location & Price */}
           <Card className="p-6">
-            <h3 className="text-lg font-bold text-foreground mb-4">Top Selling Products</h3>
-            <div className="space-y-3">
-              {[
-                { name: "Panadol Tablets 500mg", sales: 245, revenue: "TZS 98K" },
-                { name: "Facial Moisturizer Cream", sales: 189, revenue: "TZS 756K" },
-                { name: "Vitamin C Supplements", sales: 156, revenue: "TZS 312K" },
-              ].map((product, idx) => (
-                <div key={idx} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                  <div>
-                    <p className="font-medium text-foreground">{product.name}</p>
-                    <p className="text-sm text-muted-foreground">{product.sales} sold</p>
-                  </div>
-                  <p className="font-bold text-green-600">{product.revenue}</p>
-                </div>
-              ))}
+            <div className="mb-4">
+              <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
+                <TrendingUp className="h-5 w-5 text-emerald-500" />
+                Top Selling Products
+              </h3>
+              <p className="text-xs text-muted-foreground mt-1">Based on regional demand analysis and sales velocity</p>
             </div>
+            <div className="space-y-3">
+              {(regionalDemand?.hotspots || []).slice(0, 5).map((hotspot: any, idx: number) => {
+                const revenue = hotspot.price * hotspot.sales_count;
+                return (
+                  <div key={idx} className="p-4 rounded-lg border border-gray-200 hover:border-emerald-300 hover:bg-emerald-50/30 transition-all">
+                    <div className="flex items-start justify-between mb-2">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="secondary" className="text-xs">{idx + 1}</Badge>
+                          <p className="font-bold text-foreground">{hotspot.product_name}</p>
+                        </div>
+                        <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <MapPin className="h-3 w-3" />
+                            {hotspot.zone}
+                          </span>
+                          <span>Demand: {hotspot.demand_score}/100</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-3 pt-3 border-t">
+                      <div>
+                        <p className="text-xs text-gray-600 font-medium">Price</p>
+                        <p className="font-bold text-emerald-600 text-sm flex items-center gap-1">
+                          <DollarSign className="h-3 w-3" />
+                          {formatTZS(hotspot.price)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-600 font-medium">Sales Count</p>
+                        <p className="font-bold text-blue-600 text-sm">{hotspot.sales_count}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-600 font-medium">Total Revenue</p>
+                        <p className="font-bold text-purple-600 text-sm">{formatTZS(revenue)}</p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full mt-4"
+              onClick={() => router.push("/pharmacy-owner/analytics")}
+            >
+              View All Products
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
           </Card>
       </div>
     </DashboardLayout>

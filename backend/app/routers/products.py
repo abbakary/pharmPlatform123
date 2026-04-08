@@ -238,6 +238,14 @@ def create_subcategory(
     pharmacy_id: str | None = None,
 ):
     pid = _resolve_pharmacy_id(p, pharmacy_id)
+    # Verify category belongs to this pharmacy
+    category = db.query(Category).filter(
+        Category.id == body.category_id,
+        Category.pharmacy_id == pid
+    ).first()
+    if not category:
+        raise HTTPException(status_code=404, detail="Category not found for this pharmacy")
+
     sub = SubCategory(
         id=str(uuid.uuid4()),
         category_id=body.category_id,
@@ -284,8 +292,11 @@ def create_batch(
     db.add(batch)
     db.commit()
     db.refresh(batch)
-    # Also update the product total stock
-    product = db.query(Product).filter(Product.id == body.product_id).first()
+    # Also update the product total stock (verify product belongs to this pharmacy)
+    product = db.query(Product).filter(
+        Product.id == body.product_id,
+        Product.pharmacy_id == pid
+    ).first()
     if product:
         product.stock += body.quantity
         db.commit()

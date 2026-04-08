@@ -53,7 +53,7 @@ export default function PharmacyOwnerDashboard() {
   const [loading, setLoading] = useState(true);
 
   const portalUrl = buildCustomerPortalUrlForPharmacyProfile({
-    subdomain: session?.pharmacyId || "pharmacy", // Fallback if session is loading
+    subdomain: session?.pharmacySlug || "pharmacy", // Fallback if session is loading
   });
 
   useEffect(() => {

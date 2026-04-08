@@ -27,10 +27,12 @@ export async function apiFetchJson<T>(
   init: RequestInit & { accessToken?: string | null } = {}
 ): Promise<T> {
   const base = getApiBaseUrl();
-  if (!base) {
+  if (!base && !path.startsWith("/")) {
     throw new ApiError(0, "API not configured (set NEXT_PUBLIC_API_BASE_URL)");
   }
-  const url = path.startsWith("http") ? path : `${base}${path.startsWith("/") ? "" : "/"}${path}`;
+  const url = path.startsWith("http") || path.startsWith("/")
+    ? path
+    : `${base}${path.startsWith("/") ? "" : "/"}${path}`;
   const headers = new Headers(init.headers);
   if (!headers.has("Content-Type") && init.body && typeof init.body === "string") {
     headers.set("Content-Type", "application/json");

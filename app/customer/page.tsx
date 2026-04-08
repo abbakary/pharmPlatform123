@@ -146,33 +146,18 @@ export default function CustomerPWA() {
   }, [pharmacyList]);
 
   useEffect(() => {
-    if (selectedPharmacy?.subdomain) {
-      apiFetchJson<any[]>(`/ads/serve?pharmacy_slug=${selectedPharmacy.subdomain}`)
-        .then(data => {
-            if (data && data.length > 0) {
-              setActiveAds(data);
-            } else {
-              setActiveAds([{
-                id: "demo",
-                pharmacy_id: selectedPharmacy.id,
-                pharmacy_name: selectedPharmacy.name,
-                content_url: "https://images.unsplash.com/photo-1576602976047-174e57a47881?auto=format&fit=crop&q=80&w=800",
-                type: "image",
-                duration: 5
-              }]);
-            }
-        })
-        .catch(() => {
-           setActiveAds([{
-              id: "demo",
-              pharmacy_id: selectedPharmacy.id,
-              pharmacy_name: selectedPharmacy.name,
-              content_url: "https://images.unsplash.com/photo-1576602976047-174e57a47881?auto=format&fit=crop&q=80&w=800",
-              type: "image",
-              duration: 5
-           }]);
-        });
+    if (!selectedPharmacy?.subdomain) {
+      setActiveAds([]);
+      return;
     }
+
+    apiFetchJson<any[]>(`/api/ads/serve?pharmacy_slug=${encodeURIComponent(selectedPharmacy.subdomain)}`)
+      .then((data) => {
+        setActiveAds(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        setActiveAds([]);
+      });
   }, [selectedPharmacy]);
 
   const [scanMode, setScanMode] = useState<ScanMode>("barcode");

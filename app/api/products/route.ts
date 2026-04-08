@@ -10,6 +10,7 @@ let products: any[] = [
     subcategory: 'Analgesics',
     base_unit: 'tablet',
     requires_prescription: false,
+    image: '/placeholder.svg',
     packaging_levels: [
       { level: 1, name: 'tablet', quantity: 1, price: 50 },
       { level: 2, name: 'strip', quantity: 10, price: 500 },
@@ -38,6 +39,7 @@ let products: any[] = [
     subcategory: 'Penicillins',
     base_unit: 'capsule',
     requires_prescription: true,
+    image: '/placeholder.svg',
     packaging_levels: [
       { level: 1, name: 'capsule', quantity: 1, price: 100 },
       { level: 2, name: 'strip', quantity: 10, price: 1000 },
@@ -97,6 +99,7 @@ export async function POST(request: NextRequest) {
       packaging_levels: body.packaging_levels || [],
       stock: body.stock || 0,
       price: body.price || 0,
+      image: body.image || '',
       batches: body.batches || [],
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()

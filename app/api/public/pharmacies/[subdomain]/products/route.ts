@@ -20,6 +20,7 @@ export async function GET(
         subcategory: 'Analgesics',
         base_unit: 'tablet',
         requires_prescription: false,
+        image: '/placeholder.svg',
         packaging_levels: [
           { level: 1, name: 'tablet', quantity: 1, price: 50 },
           { level: 2, name: 'strip', quantity: 10, price: 500 },
@@ -48,6 +49,7 @@ export async function GET(
         subcategory: 'Penicillins',
         base_unit: 'capsule',
         requires_prescription: true,
+        image: '/placeholder.svg',
         packaging_levels: [
           { level: 1, name: 'capsule', quantity: 1, price: 100 },
           { level: 2, name: 'strip', quantity: 10, price: 1000 },
